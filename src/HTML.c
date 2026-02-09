@@ -39,6 +39,11 @@
 #include <LYCharUtils.h>
 #include <LYCharSets.h>
 
+#ifdef USE_MUJS
+#include "mujs/dom.h"
+#include "mujs/bridge.h"
+#endif
+
 #include <HTAlert.h>
 #include <HTForms.h>
 #include <HTNestedList.h>
@@ -169,6 +174,55 @@ void strtolower(char *i)
 	i++;
     }
 }
+
+#ifdef USE_MUJS
+static void dom_handle_start(int element_number,
+			     const BOOL *present,
+			     STRING2PTR value)
+{
+    HTTag *tag = &HTML_dtd.tags[element_number];
+    mj_node_t *node = mj_dom_create_node(1, tag->name);
+    int i;
+
+    if (!node) {
+	return;
+    }
+    if (present) {
+	for (i = 0; i < tag->number_of_attributes; i++) {
+	    if (present[i] && value[i]) {
+		const char *attr = tag->attributes[i].name;
+		if (!strcasecomp(attr, "id")) {
+		    StrAllocCopy(node->id, value[i]);
+		} else if (!strcasecomp(attr, "class")) {
+		    StrAllocCopy(node->class, value[i]);
+		} else if (!strcasecomp(attr, "style")) {
+		    mj_dom_set_style(node, value[i]);
+		} else if (!strcasecomp(attr, "onclick")) {
+		    mj_dom_set_onclick(node, value[i]);
+		} else if (!strcasecomp(attr, "onload")) {
+		    mj_dom_set_onload(node, value[i]);
+		}
+	    }
+	}
+    }
+    mj_dom_append_child(dom_current, node);
+    mj_dom_set_current(node);
+}
+
+static void dom_handle_end(int element_number)
+{
+    HTTag *tag = &HTML_dtd.tags[element_number];
+
+    mj_dom_pop_to_tag(tag->name);
+}
+
+static void dom_append_text(const char *text)
+{
+    if (dom_current && text) {
+	mj_dom_set_text(dom_current, text, 1);
+    }
+}
+#endif
 
 /*		Flattening the style structure
  *		------------------------------
@@ -327,6 +381,11 @@ void HTML_put_character(HTStructured * me, int c)
 	uc = UCH(c);
     }
 
+#ifdef USE_MUJS
+	if (dom_current && !mj_dom_is_visible(dom_current))
+	return;
+#endif
+
     /*
      * Handle SGML_LITTERAL tags that have HTChunk elements.  - FM
      */
@@ -396,6 +455,29 @@ void HTML_put_character(HTStructured * me, int c)
 	}
 	break;
     }				/* end first switch */
+
+#ifdef USE_MUJS
+	switch (me->sp[0].tag_number) {
+	case HTML_COMMENT:
+	case HTML_STYLE:
+	case HTML_SCRIPT:
+	case HTML_OBJECT:
+	case HTML_TEXTAREA:
+	case HTML_SELECT:
+	case HTML_OPTION:
+	case HTML_MATH:
+	break;
+	default:
+	{
+	char buf[2];
+
+	buf[0] = (char) c;
+	buf[1] = '\0';
+	dom_append_text(buf);
+	}
+	break;
+	}
+#endif
 
     /*
      * Handle all other tag content.  - FM
@@ -511,6 +593,11 @@ void HTML_put_string(HTStructured * me, const char *s)
 
     if (s == NULL || (LYMapsOnly && me->sp[0].tag_number != HTML_OBJECT))
 	return;
+
+#ifdef USE_MUJS
+    if (dom_current && !mj_dom_is_visible(dom_current))
+	return;
+#endif
 #ifdef USE_PRETTYSRC
     if (psrc_convert_string) {
 	StrAllocCopy(translated_string, s);
@@ -590,7 +677,7 @@ void HTML_put_string(HTStructured * me, const char *s)
 
 	    if (me->style_change) {
 		for (; *p && ((*p == '\n') || (*p == '\r') ||
-			      (*p == ' ') || (*p == '\t')); p++) ;	/* Ignore leaders */
+		      (*p == ' ') || (*p == '\t')); p++) ;	/* Ignore leaders */
 		if (!*p)
 		    break;
 		UPDATE_STYLE;
@@ -651,6 +738,22 @@ void HTML_put_string(HTStructured * me, const char *s)
 	    }			/* for */
 	}
     }				/* end switch */
+#ifdef USE_MUJS
+	switch (me->sp[0].tag_number) {
+	case HTML_COMMENT:
+	case HTML_STYLE:
+	case HTML_SCRIPT:
+	case HTML_OBJECT:
+	case HTML_TEXTAREA:
+	case HTML_SELECT:
+	case HTML_OPTION:
+	case HTML_MATH:
+	break;
+	default:
+	dom_append_text(s);
+	break;
+	}
+#endif
 #ifdef USE_PRETTYSRC
     if (psrc_convert_string) {
 	psrc_convert_string = FALSE;
@@ -1108,6 +1211,10 @@ static int HTML_start_element(HTStructured * me, int element_number,
 	    me->tag_charset = j;
 	}
     }
+
+#ifdef USE_MUJS
+	dom_handle_start(element_number, present, value);
+#endif
 
 /* this should be done differently */
 #if defined(USE_COLOR_STYLE)
@@ -2968,6 +3075,11 @@ static int HTML_start_element(HTStructured * me, int element_number,
 						  ? (HTLinkType *)
 						  HTAtom_for(temp)
 						  : INTERN_LT));	/* Type */
+#ifdef USE_MUJS
+	if (dom_current && me->CurrentA) {
+	    mj_dom_set_link_anchor(dom_current, me->CurrentA);
+	}
+#endif
 	FREE(temp);
 	FREE(id_string);
 
@@ -3696,7 +3808,7 @@ static int HTML_start_element(HTStructured * me, int element_number,
 		    TRANSLATE_AND_UNESCAPE_ENTITIES(&me->object_title, TRUE, FALSE);
 		    LYTrimHead(me->object_title);
 		    LYTrimTail(me->object_title);
-		    if (me->object_title == '\0') {
+		    if (me->object_title && *me->object_title == '\0') {
 			FREE(me->object_title);
 		    }
 		}
@@ -3714,7 +3826,7 @@ static int HTML_start_element(HTStructured * me, int element_number,
 		    TRANSLATE_AND_UNESCAPE_ENTITIES(&me->object_type, TRUE, FALSE);
 		    LYTrimHead(me->object_type);
 		    LYTrimTail(me->object_type);
-		    if (me->object_type == '\0') {
+		    if (me->object_type && *me->object_type == '\0') {
 			FREE(me->object_type);
 		    }
 		}
@@ -3725,7 +3837,7 @@ static int HTML_start_element(HTStructured * me, int element_number,
 		    TRANSLATE_AND_UNESCAPE_ENTITIES(&me->object_classid, TRUE, FALSE);
 		    LYTrimHead(me->object_classid);
 		    LYTrimTail(me->object_classid);
-		    if (me->object_classid == '\0') {
+		    if (me->object_classid && *me->object_classid == '\0') {
 			FREE(me->object_classid);
 		    }
 		}
@@ -3747,7 +3859,7 @@ static int HTML_start_element(HTStructured * me, int element_number,
 						    FALSE);
 		    LYTrimHead(me->object_codetype);
 		    LYTrimTail(me->object_codetype);
-		    if (me->object_codetype == '\0') {
+		    if (me->object_codetype && *me->object_codetype == '\0') {
 			FREE(me->object_codetype);
 		    }
 		}
@@ -3757,7 +3869,7 @@ static int HTML_start_element(HTStructured * me, int element_number,
 		    TRANSLATE_AND_UNESCAPE_ENTITIES(&me->object_name, TRUE, FALSE);
 		    LYTrimHead(me->object_name);
 		    LYTrimTail(me->object_name);
-		    if (me->object_name == '\0') {
+		    if (me->object_name && *me->object_name == '\0') {
 			FREE(me->object_name);
 		    }
 		}
@@ -5051,7 +5163,7 @@ static int HTML_start_element(HTStructured * me, int element_number,
 	    && non_empty(value[HTML_TEXTAREA_ID])) {
 	    StrAllocCopy(id_string, value[HTML_TEXTAREA_ID]);
 	    TRANSLATE_AND_UNESCAPE_TO_STD(&id_string);
-	    if ((id_string != '\0') &&
+	    if ((id_string && *id_string != '\0') &&
 		(ID_A = HTAnchor_findChildAndLink(me->node_anchor,	/* Parent */
 						  id_string,	/* Tag */
 						  NULL,		/* Addresss */
@@ -5614,7 +5726,7 @@ static int HTML_start_element(HTStructured * me, int element_number,
 #  endif
     }
 #endif /* USE_COLOR_STYLE */
-    return status;
+	return status;
 }
 
 /*		End Element
@@ -5869,6 +5981,10 @@ static int HTML_end_element(HTStructured * me, int element_number,
 		FREE(msg);
 	    }
 	}
+#ifdef USE_MUJS
+	mj_js_run_queued_scripts();
+	mj_js_trigger_event(dom_root, "load");
+#endif
 	break;
 
     case HTML_HEAD:
@@ -5958,6 +6074,11 @@ static int HTML_end_element(HTStructured * me, int element_number,
 	HTChunkTerminate(&me->script);
 	CTRACE((tfp, "HTML: SCRIPT content =\n%s\n",
 		me->script.data));
+#ifdef USE_MUJS
+	if (me->script.data && *me->script.data) {
+	    mj_js_queue_script(me->script.data);
+	}
+#endif
 	HTChunkClear(&me->script);
 	break;
 
@@ -5967,7 +6088,7 @@ static int HTML_end_element(HTStructured * me, int element_number,
 		char *msg = NULL;
 
 		HTSprintf0(&msg,
-			   "Bad HTML: %s%s%s%s%s not closed before BODY end tag *****\n",
+		   "Bad HTML: %s%s%s%s%s not closed before BODY end tag *****\n",
 			   me->inSELECT ? "SELECT" : "",
 			   (me->inSELECT && me->inTEXTAREA) ? ", " : "",
 			   me->inTEXTAREA ? "TEXTAREA" : "",
@@ -7231,6 +7352,9 @@ static int HTML_end_element(HTStructured * me, int element_number,
 	}
     }
 #endif /* USE_COLOR_STYLE */
+#ifdef USE_MUJS
+	dom_handle_end(element_number);
+#endif
     return status;
 }
 
@@ -7434,6 +7558,14 @@ static void HTML_free(HTStructured * me)
     FREE(me->map_address);
     FREE(me->LastOptionValue);
     clear_objectdata(me);
+#ifdef USE_MUJS
+	mj_js_shutdown();
+	if (dom_root) {
+	mj_dom_free_tree(dom_root);
+	dom_root = NULL;
+	dom_current = NULL;
+	}
+#endif
     FREE(me);
 }
 
@@ -7523,6 +7655,14 @@ static void HTML_abort(HTStructured * me, HTError e)
     FREE(me->LastOptionValue);
     FREE(me->xinclude);
     clear_objectdata(me);
+#ifdef USE_MUJS
+	mj_js_shutdown();
+	if (dom_root) {
+	mj_dom_free_tree(dom_root);
+	dom_root = NULL;
+	dom_current = NULL;
+	}
+#endif
     FREE(me);
 }
 
@@ -7711,6 +7851,11 @@ HTStructured *HTML_new(HTParentAnchor *anchor,
     HTChunkInit(&me->style_block, 128);
 
     HTChunkInit(&me->script, 128);
+
+#ifdef USE_MUJS
+	mj_dom_reset();
+	mj_js_init();
+#endif
 
     me->text = 0;
     me->style_change = YES;	/* Force check leading to text creation */

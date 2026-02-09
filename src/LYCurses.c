@@ -1694,7 +1694,7 @@ void lynx_enable_mouse(int state)
  */
 void lynx_nl2crlf(int normal GCC_UNUSED)
 {
-#if defined(NCURSES_VERSION_PATCH) && defined(SET_TTY) && defined(TERMIOS) && defined(ONLCR)
+#if defined(NCURSES_VERSION_PATCH) && defined(SET_TTY) && defined(TERMIOS) && defined(ONLCR) && (!defined(NCURSES_OPAQUE) || (NCURSES_OPAQUE == 0))
     static TTY saved_tty;
     static int did_save = FALSE;
     static int waiting = FALSE;

@@ -10,7 +10,7 @@ datarootdir	= @datarootdir@
 exec_prefix	= @exec_prefix@
 top_srcdir	= @top_srcdir@
 srcdir		= @srcdir@
-VPATH		= .:$(srcdir)
+VPATH		= .:$(srcdir):$(srcdir)/mujs
 
 top_builddir	= ..
 
@@ -65,6 +65,7 @@ CPP_OPTS	= $(DEFS) $(CHARSET_DEFS) \
 		-I$(srcdir)/chrtrans \
 		-I$(top_srcdir) \
 		-I$(top_srcdir)/src \
+		-I$(top_srcdir)/src/mujs \
 		-I$(top_srcdir)/$(WWWINC) \
 		$(INTLDIR_CPPFLAGS) $(SITE_DEFS) $(EXTRA_CPPFLAGS) $(CPPFLAGS)
 CC_OPTS		= $(CPP_OPTS) $(CFLAGS)
@@ -89,11 +90,12 @@ OBJS		= \
 	LYLeaks$o LYexit$o LYJump$o LYList$o LYCgi$o \
 	LYTraversal$o LYEditmap$o LYCharSets$o LYCharUtils$o \
 	LYMap$o LYCookie$o LYStyle$o LYHash$o LYPrettySrc$o \
-	TRSTable$o parsdate$o $(CHARTRANS_OBJS) @EXTRA_OBJS@ @LIBOBJS@
+	TRSTable$o parsdate$o $(CHARTRANS_OBJS) @EXTRA_OBJS@ @LIBOBJS@ \
+	dom$o bridge$o
 
 C_SRC		= $(OBJS:$o=.c)
 
-all: lynx$x
+all: mynx$x
 
 .SUFFIXES : $o .i
 
@@ -106,13 +108,13 @@ all: lynx$x
 	@RULE_CC@
 	@ECHO_CC@$(CPP) -C $(CPP_OPTS) $< >$@
 
-lynx$x:   message $(top_builddir)/LYHelp.h $(OBJS) $(WWWLIB)
-	@echo "Linking and creating Lynx executable"
+mynx$x:   message $(top_builddir)/LYHelp.h $(OBJS) $(WWWLIB)
+	@echo "Linking and creating mynx executable"
 	$(CC) $(CC_OPTS) $(LDFLAGS) -o $@  $(OBJS) $(WWWLIB) $(LIBS) $(INTLLIB)
-	@echo "Copying Lynx executable into top-level directory"
+	@echo "Copying mynx executable into top-level directory"
 	rm -f $(top_builddir)/$@
 	cp $@ $(top_builddir)/
-	@echo "Welcome to Lynx!"
+	@echo "Welcome to mynx!"
 
 message:
 	@echo "Compiling Lynx sources"
@@ -130,7 +132,7 @@ lint:
 	$(LINT) $(LINTOPTS) $(CPP_OPTS) $(C_SRC)  2>&1 |tee $(top_builddir)/lint.lynx
 
 clean:
-	rm -f lynx$x core *.core *.leaks *.i *$o *.bak tags TAGS test_*
+	rm -f mynx$x core *.core *.leaks *.i *$o *.bak tags TAGS test_*
 	cd chrtrans && $(MAKE_RECUR) clean
 
 tags:

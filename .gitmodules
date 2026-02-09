@@ -1,0 +1,3 @@
+[submodule "deps/mujs"]
+	path = deps/mujs
+	url = https://codeberg.org/ccxvii/mujs

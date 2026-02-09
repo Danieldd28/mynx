@@ -34,6 +34,9 @@ o		= .@OBJEXT@
 LDFLAGS		= @EXTRA_LDFLAGS@ @LDFLAGS@
 LIBS		= @LIBS@
 
+CHECK_CFG	= lynx.cfg
+CHECK_LSS	= lynx.lss
+
 INSTALL		= @INSTALL@
 INSTALL_PROGRAM	= @INSTALL_PROGRAM@
 INSTALL_DATA	= @INSTALL_DATA@
@@ -210,10 +213,10 @@ SRC_CFLAGS = \
 	WWWINC=$(WWW_DIR) \
 	WWWLIB="../$(WWW_DIR)/libwww.a"
 
-actual_PROG  = `echo lynx|    sed '$(transform)'`
+actual_PROG  = `echo mynx|    sed '$(transform)'`
 binary_PROG  = $(actual_PROG)$x
 
-all lynx$x: cfg_defs.h LYHelp.h
+all mynx$x: cfg_defs.h LYHelp.h
 @MSG_DIR_MAKE@	$(SHELL) $(scripts_dir)/fixtext.sh $(srcdir)/LYMessages_en.h >LYMessages.c
 @MSG_DIR_MAKE@	cd $(PO_DIR) && $(MAKE_RECUR)
 	cd $(WWW_DIR) && $(MAKE_RECUR) $(WWW_CFLAGS)
@@ -229,6 +232,11 @@ tags:
 	cd $(WWW_DIR) && $(MAKE_RECUR) $(WWW_CFLAGS) $@
 	cd $(SRC_DIR) && $(MAKE_RECUR) $(SRC_CFLAGS) $@
 	cd $(CHR_DIR) && $(MAKE_RECUR) $@
+
+# Run simple smoke tests against HTTP targets using local config/style files.
+check: all
+	./mynx -cfg=$(CHECK_CFG) -lss=$(CHECK_LSS) -dump http://example.com | head -n 5
+	./mynx -cfg=$(CHECK_CFG) -lss=$(CHECK_LSS) -dump http://httpbin.org/forms/post | head -n 5
 
 etags:
 	$(ETAGS) *.[ch] */*.[ch] */*/*.[ch] */*/*/*.[ch]
@@ -250,7 +258,7 @@ clean:
 	cd $(SRC_DIR) && $(MAKE_RECUR) $@
 @MSG_DIR_MAKE@	rm -f LYMessages.c
 @MSG_DIR_MAKE@	cd $(PO_DIR) && $(MAKE_RECUR) $@
-	rm -f *.b $(SRC_DIR)/lynx$x *.leaks cfg_defs.h LYHelp.h lint.*
+	rm -f *.b $(SRC_DIR)/mynx$x *.leaks cfg_defs.h LYHelp.h lint.*
 @LYNXCFG_MAKE@	-rm -f $(CFG2HTML)
 	rm -f help_files.sed
 	rm -f core *.core
@@ -273,7 +281,7 @@ distclean: clean
 @SRCDIR_CLEAN@	-rmdir $(WWW_DIR) && rmdir WWW/Library && rmdir WWW
 @SRCDIR_CLEAN@	-rmdir $(CHR_DIR) && rmdir $(SRC_DIR)
 	-rm -f makefile lynx_cfg.h config.status config.log config.cache
-	-rm -f lynx$x
+	-rm -f mynx$x
 
 maintainer-clean: distclean
 	-find . -type f -name '*.rej' -exec rm -f {} \;
@@ -311,12 +319,12 @@ install: install-bin install-man install-cfg @INSTALL_LSS@
 install-full: install install-help install-doc
 	@echo Full installation complete.
 
-install-bin: $(BINDIR) lynx$x
+install-bin: $(BINDIR) mynx$x
 @MSG_DIR_MAKE@	cd $(PO_DIR) && $(MAKE_RECUR) install
 	@ECHO_CC@$(SHELL) -c \
 	'if test -f $(BINDIR)/$(binary_PROG) ; then \
 	      mv -f $(BINDIR)/$(binary_PROG) $(BINDIR)/lynx.old; fi'
-	$(INSTALL_PROGRAM) lynx$x $(BINDIR)/$(binary_PROG)
+	$(INSTALL_PROGRAM) mynx$x $(BINDIR)/$(binary_PROG)
 
 install-man : $(MANDIR)
 	$(INSTALL_DATA) $(srcdir)/lynx.man $(MANDIR)/$(actual_PROG).1

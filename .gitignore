@@ -1,3 +1,51 @@
 .syntastic_javac_config
 myfilenametags
 tags
+
+# Build artifacts
+*.o
+*.a
+*.so
+*.dylib
+*.exe
+*.out
+*.log
+*.tmp
+*~
+
+# Autotools/configure outputs
+autom4te.cache/
+config.cache
+config.log
+config.status
+configure~
+
+# Generated files
+cfg_defs.h
+help_files.sed
+LYHelp.h
+lynx_cfg.h
+
+# Generated makefiles
+makefile
+src/makefile
+src/chrtrans/makefile
+WWW/Library/Implementation/makefile
+
+# Binaries
+lynx
+mynx
+src/mynx
+
+# libwww build outputs
+WWW/Library/Implementation/libwww.a
+WWW/Library/Implementation/*.o
+
+# chrtrans generated outputs
+src/chrtrans/makeuctb
+src/chrtrans/*.o
+src/chrtrans/*_uni.h
+src/chrtrans/*_suni.h
+
+# Editor/IDE
+.marscode/

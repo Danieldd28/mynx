@@ -240,6 +240,8 @@ BOOLEAN telnet_ok = TRUE;
 
 #ifndef DISABLE_NEWS
 BOOLEAN news_ok = TRUE;
+#else
+BOOLEAN news_ok = FALSE;
 #endif
 BOOLEAN rlogin_ok = TRUE;
 BOOLEAN long_url_ok = FALSE;
@@ -309,6 +311,13 @@ BOOLEAN no_goto_snews = FALSE;
 BOOLEAN no_inside_news = FALSE;
 BOOLEAN no_newspost = FALSE;
 BOOLEAN no_outside_news = FALSE;
+#else
+BOOLEAN no_goto_news = TRUE;
+BOOLEAN no_goto_nntp = TRUE;
+BOOLEAN no_goto_snews = TRUE;
+BOOLEAN no_inside_news = TRUE;
+BOOLEAN no_newspost = TRUE;
+BOOLEAN no_outside_news = TRUE;
 #endif
 
 #ifdef USE_EXTERNALS
@@ -625,6 +634,8 @@ BOOLEAN display_partial_flag = TRUE;	/* Display document during download */
 BOOLEAN debug_display_partial = FALSE;	/* Show with MessageSecs delay */
 int partial_threshold = -1;	/* # of lines to be d/l'ed until we repaint */
 #endif
+
+BOOLEAN debug_js = FALSE;
 
 BOOLEAN LYNonRestartingSIGWINCH = FALSE;
 BOOLEAN LYReuseTempfiles = FALSE;
@@ -1304,16 +1315,19 @@ int main(int argc,
     StrAllocCopy(lynx_temp_space, HTSYS_name(lynx_temp_space));
 #endif /* VMS */
 
-    if ((HTStat(lynx_temp_space, &dir_info) < 0
+    {
+    int temp_stat_ok = (HTStat(lynx_temp_space, &dir_info) == 0);
 #if defined(MULTI_USER_UNIX)
-	 && mkdir(lynx_temp_space, 0700) < 0
+    if (!temp_stat_ok && mkdir(lynx_temp_space, 0700) == 0) {
+        temp_stat_ok = (HTStat(lynx_temp_space, &dir_info) == 0);
+    }
 #endif
-	)
-	|| !S_ISDIR(dir_info.st_mode)) {
+    if (!temp_stat_ok || !S_ISDIR(dir_info.st_mode)) {
 	fprintf(stderr, "%s: %s\n",
 		lynx_temp_space,
 		gettext("No such directory"));
 	exit_immediately(EXIT_FAILURE);
+    }
     }
 #if USE_VMS_MAILER
 #ifndef MAIL_ADRS
@@ -1500,6 +1514,11 @@ int main(int argc,
 #ifndef _WINDOWS		/* avoid the whole ~ thing for now */
     LYTildeExpand(&lynx_cfg_file, FALSE);
 #endif
+
+    if (!LYCanReadFile(lynx_cfg_file) && LYCanReadFile("lynx.cfg")) {
+	FREE(lynx_cfg_file);
+	StrAllocCopy(lynx_cfg_file, "lynx.cfg");
+    }
 
     /*
      * If the configuration file is not available, inform the user and exit.
@@ -3263,6 +3282,86 @@ static int version_fun(char *next_arg GCC_UNUSED)
     return 0;
 }
 
+/* -mynx-info */
+static int mynx_info_fun(char *next_arg GCC_UNUSED)
+{
+    SetLocale();
+    SetOutputMode(O_TEXT);
+
+    printf("mynx support:\n");
+    printf("  http: yes\n");
+#ifdef USE_SSL
+    printf("  https: yes\n");
+#else
+    printf("  https: no\n");
+#endif
+#ifndef DISABLE_FTP
+    printf("  ftp: yes\n");
+#else
+    printf("  ftp: no\n");
+#endif
+#ifndef DISABLE_GOPHER
+    printf("  gopher: yes\n");
+#else
+    printf("  gopher: no\n");
+#endif
+#ifndef DISABLE_NEWS
+    printf("  news: yes\n");
+#else
+    printf("  news: no\n");
+#endif
+#ifdef USE_MUJS
+    printf("  mujs: yes\n");
+#else
+    printf("  mujs: no\n");
+#endif
+#ifdef USE_LIBCURL
+    printf("  fetch(curl): yes\n");
+#else
+    printf("  fetch(curl): no\n");
+#endif
+#ifdef USE_COLOR_STYLE
+    printf("  color-style: yes\n");
+#else
+    printf("  color-style: no\n");
+#endif
+#ifdef ENABLE_IPV6
+    printf("  ipv6: yes\n");
+#else
+    printf("  ipv6: no\n");
+#endif
+#ifdef USE_PERSISTENT_COOKIES
+    printf("  persistent-cookies: yes\n");
+#else
+    printf("  persistent-cookies: no\n");
+#endif
+#ifdef USE_SESSIONS
+    printf("  sessions: yes\n");
+#else
+    printf("  sessions: no\n");
+#endif
+#ifdef USE_SOURCE_CACHE
+    printf("  source-cache: yes\n");
+#else
+    printf("  source-cache: no\n");
+#endif
+#ifdef USE_IDNA
+    printf("  idna: yes\n");
+#else
+    printf("  idna: no\n");
+#endif
+#ifdef DISABLE_EXTERNAL_EDITOR
+    printf("  external-editor: no\n");
+#else
+    printf("  external-editor: yes\n");
+#endif
+
+    SetOutputMode(O_BINARY);
+    exit_immediately(EXIT_SUCCESS);
+    /* NOT REACHED */
+    return 0;
+}
+
 /* -width */
 static int width_fun(char *next_arg)
 {
@@ -3449,6 +3548,12 @@ with -dump, format output as with -traversal, but to stdout"
       "incremental display stages with MessageSecs delay"
    ),
 #endif
+#ifdef USE_MUJS
+    PARSE_SET(
+        "debug-js",	4|TOGGLE_ARG,		debug_js,
+        "log MuJS execution and DOM tree to /tmp/mynx-js.log"
+    ),
+#endif
 #ifdef USE_DEFAULT_COLORS
    PARSE_SET(
       "default_colors",	4|TOGGLE_ARG,		LYuse_default_colors,
@@ -3624,6 +3729,10 @@ soon as they are seen)"
       "minimal",	4|TOGGLE_ARG,		minimal_comments,
       "toggles minimal versus valid comment parsing"
    ),
+    PARSE_FUN(
+        "mynx-info",	1|FUNCTION_ARG,		mynx_info_fun,
+        "print mynx support information"
+    ),
 #ifdef EXP_NESTED_TABLES
    PARSE_SET(
       "nested_tables",	4|TOGGLE_ARG,		nested_tables,

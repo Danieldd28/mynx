@@ -438,7 +438,7 @@ AC_CACHE_CHECK(if you want ssl library,cf_cv_use_libssl,[
 AC_ARG_WITH(ssl,
 	[  --with-ssl{=path}       link with ssl library if available],
 	[cf_cv_use_libssl=$withval],
-	[cf_cv_use_libssl=no])
+	[cf_cv_use_libssl=yes])
 ])
 
 AC_CACHE_CHECK(if you want gnutls support,cf_cv_use_libgnutls,[
@@ -1137,6 +1137,62 @@ if test $use_externs != "no" ; then
 fi
 
 dnl --------------------------------------------------------------------------
+AC_MSG_CHECKING(if you want external textarea editor support)
+CF_ARG_ENABLE(external-editor,
+[  --enable-external-editor enable external editor for textarea fields],
+	[use_external_editor=$enableval],
+	[use_external_editor=no])
+AC_MSG_RESULT($use_external_editor)
+test $use_external_editor = "no" && AC_DEFINE(DISABLE_EXTERNAL_EDITOR,1,[Define to 1 to disable external textarea editor])
+
+dnl --------------------------------------------------------------------------
+AC_MSG_CHECKING(if you want MuJS support)
+CF_ARG_ENABLE(mujs,
+[  --enable-mujs           enable MuJS JavaScript engine],
+	[use_mujs=$enableval],
+	[use_mujs=no])
+AC_MSG_RESULT($use_mujs)
+if test $use_mujs = "yes" ; then
+	AC_ARG_WITH(mujs-dir,
+	[  --with-mujs-dir=DIR     specify MuJS source directory],
+		[MUJS_DIR=$withval],
+		[MUJS_DIR=$srcdir/deps/mujs])
+	AC_ARG_WITH(mujs-build-dir,
+	[  --with-mujs-build-dir=DIR specify MuJS build directory],
+		[MUJS_BUILD_DIR=$withval],
+		[MUJS_BUILD_DIR=$MUJS_DIR/build])
+	MUJS_CPPFLAGS="-I$MUJS_DIR"
+	MUJS_LDFLAGS="-L$MUJS_BUILD_DIR -lmujs -lm -ldl"
+	if test ! -f "$MUJS_DIR/mujs.h" ; then
+		AC_MSG_ERROR(MuJS header not found in $MUJS_DIR)
+	fi
+	if test ! -f "$MUJS_BUILD_DIR/libmujs.a" ; then
+		AC_MSG_ERROR(MuJS library not found in $MUJS_BUILD_DIR)
+	fi
+	EXTRA_CPPFLAGS="$EXTRA_CPPFLAGS $MUJS_CPPFLAGS"
+	LIBS="$LIBS $MUJS_LDFLAGS"
+	EXTRA_OBJS="$EXTRA_OBJS mujs/dom\$o mujs/bridge\$o"
+	AC_DEFINE(USE_MUJS,1,[Define to 1 to enable MuJS integration])
+	AC_SUBST(MUJS_CPPFLAGS)
+	AC_SUBST(MUJS_LDFLAGS)
+fi
+
+dnl --------------------------------------------------------------------------
+AC_MSG_CHECKING(if you want libcurl support for fetch())
+CF_ARG_ENABLE(curl,
+[  --enable-curl           enable libcurl for JS fetch()],
+	[use_curl=$enableval],
+	[use_curl=no])
+AC_MSG_RESULT($use_curl)
+if test $use_curl = "yes" ; then
+	AC_CHECK_HEADERS([curl/curl.h],[],[AC_MSG_ERROR(libcurl headers not found)])
+	AC_CHECK_LIB(curl, curl_easy_init, [
+		AC_DEFINE(USE_LIBCURL,1,[Define to 1 to enable libcurl])
+		LIBS="$LIBS -lcurl"
+	], [AC_MSG_ERROR(libcurl not found)])
+fi
+
+dnl --------------------------------------------------------------------------
 AC_MSG_CHECKING(if you want to use setfont support)
 CF_ARG_ENABLE(font-switch,
 [  --enable-font-switch    use Linux setfont for character-translation],
@@ -1298,7 +1354,7 @@ AC_MSG_CHECKING(if you want to exclude GOPHER code)
 CF_ARG_DISABLE(gopher,
 [  --disable-gopher        disable GOPHER logic],
 	[use_gopher=yes],
-	[use_gopher=no])
+	[use_gopher=yes])
 AC_MSG_RESULT($use_gopher)
 test $use_gopher != "no" && AC_DEFINE(DISABLE_GOPHER,1,[Define to 1 if you want to exclude GOPHER code])
 
@@ -1307,7 +1363,7 @@ AC_MSG_CHECKING(if you want to exclude NEWS code)
 CF_ARG_DISABLE(news,
 [  --disable-news          disable NEWS logic],
       [use_news=yes],
-      [use_news=no])
+	[use_news=yes])
 AC_MSG_RESULT($use_news)
 test $use_news != "no" && AC_DEFINE(DISABLE_NEWS,1,[Define to 1 if you want to exclude NEWS code])
 

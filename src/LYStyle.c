@@ -926,6 +926,78 @@ void init_color_styles(char **from_cmdline, const char *default_styles)
     }
     CTRACE1((tfp, "init_color_styles(%s)\n", NonNull(lynx_lss_file)));
 
+    if (isEmpty(lynx_lss_file) || !LYCanReadFile(lynx_lss_file)) {
+	char *local = NULL;
+	char *cfg_copy = NULL;
+	char *cfg_dir = NULL;
+	const char *raw = cp;
+
+	if (raw && *raw) {
+	    if (LYCanReadFile(raw)) {
+		FREE(lynx_lss_file);
+		StrAllocCopy(lynx_lss_file, raw);
+	    } else if (original_dir && *original_dir) {
+		HTSprintf0(&local, "%s/%s", original_dir, raw);
+		if (LYCanReadFile(local)) {
+		    FREE(lynx_lss_file);
+		    StrAllocCopy(lynx_lss_file, local);
+		}
+		FREE(local);
+		local = NULL;
+	    }
+	}
+	if ((isEmpty(lynx_lss_file) || !LYCanReadFile(lynx_lss_file))
+	    && lynx_cfg_file && *lynx_cfg_file) {
+	    StrAllocCopy(cfg_copy, lynx_cfg_file);
+	    cfg_dir = LYPathLeaf(cfg_copy);
+	    if (cfg_dir && cfg_dir > cfg_copy) {
+		*cfg_dir = '\0';
+		cfg_dir = cfg_copy;
+	    } else {
+		cfg_dir = NULL;
+	    }
+	    if (cfg_dir && *cfg_dir) {
+		if (raw && *raw) {
+		    HTSprintf0(&local, "%s/%s", cfg_dir, raw);
+		} else {
+		    HTSprintf0(&local, "%s/lynx.lss", cfg_dir);
+		}
+		if (LYCanReadFile(local)) {
+		    FREE(lynx_lss_file);
+		    StrAllocCopy(lynx_lss_file, local);
+		}
+		FREE(local);
+	    }
+	    FREE(cfg_copy);
+	}
+	if (isEmpty(lynx_lss_file) || !LYCanReadFile(lynx_lss_file)) {
+	    if (LYCanReadFile("lynx.lss")) {
+		FREE(lynx_lss_file);
+		StrAllocCopy(lynx_lss_file, "lynx.lss");
+	    } else if (LYCanReadFile("samples/lynx.lss")) {
+		FREE(lynx_lss_file);
+		StrAllocCopy(lynx_lss_file, "samples/lynx.lss");
+	    } else if (original_dir && *original_dir) {
+		HTSprintf0(&local, "%s/lynx.lss", original_dir);
+		if (LYCanReadFile(local)) {
+		    FREE(lynx_lss_file);
+		    StrAllocCopy(lynx_lss_file, local);
+		}
+		FREE(local);
+		local = NULL;
+		HTSprintf0(&local, "%s/samples/lynx.lss", original_dir);
+		if (LYCanReadFile(local)) {
+		    FREE(lynx_lss_file);
+		    StrAllocCopy(lynx_lss_file, local);
+		}
+		FREE(local);
+	    }
+	}
+	if (lynx_lss_file) {
+	    cp = lynx_lss_file;
+	}
+    }
+
     /*
      * If the lynx-style file is not available, inform the user and exit.
      */

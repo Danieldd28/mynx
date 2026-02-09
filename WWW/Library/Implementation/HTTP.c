@@ -720,7 +720,11 @@ static int HTLoadHTTP(const char *arg,
 #elif SSLEAY_VERSION_NUMBER >= 0x0900
 #ifndef USE_NSS_COMPAT_INCL
 	if (!try_tls) {
+#if OPENSSL_VERSION_NUMBER >= 0x10100000L
+	    SSL_set_options(handle, SSL_OP_NO_TLSv1);
+#else
 	    handle->options |= SSL_OP_NO_TLSv1;
+#endif
 #if OPENSSL_VERSION_NUMBER >= 0x0090806fL && !defined(OPENSSL_NO_TLSEXT)
 	} else {
 	    int ret = (int) SSL_set_tlsext_host_name(handle, ssl_host);

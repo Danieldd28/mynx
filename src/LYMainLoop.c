@@ -10,6 +10,7 @@
 #include <HTFile.h>
 #include <HTTP.h>
 #include <HTAABrow.h>
+#include <HTAnchor.h>
 #include <HTNews.h>
 #include <LYCurses.h>
 #include <LYStyle.h>
@@ -41,6 +42,11 @@
 #include <LYCookie.h>
 #include <LYMainLoop.h>
 #include <LYPrettySrc.h>
+
+#ifdef USE_MUJS
+#include "mujs/dom.h"
+#include "mujs/bridge.h"
+#endif
 
 #ifdef USE_SESSIONS
 #include <LYSession.h>
@@ -1035,6 +1041,21 @@ static int handle_LYK_ACTIVATE(int *c,
 	reloading = FALSE;
 	return 1;		/* mouse stuff was confused, ignore - kw */
     }
+#ifdef USE_MUJS
+    if (nlinks > 0 && curdoc.link >= 0 && links[curdoc.link].anchor_number > 0) {
+	void *helper = NULL;
+	HTChildAnchor *child = HText_childNextNumber(links[curdoc.link].anchor_number,
+					     &helper);
+	mj_node_t *node = mj_dom_find_by_anchor(dom_root, child);
+	if (node) {
+	    mj_js_trigger_event(node, "click");
+	    if (mj_dom_consume_dirty()) {
+		HText_refresh(HTMainText);
+		*refresh_screen = TRUE;
+	    }
+	}
+    }
+#endif
     if (nlinks > 0) {
 	if (links[curdoc.link].type == WWW_FORM_LINK_TYPE) {
 #ifdef TEXTFIELDS_MAY_NEED_ACTIVATION
@@ -2410,6 +2431,13 @@ static int handle_LYK_DWIMEDIT(int *cmd,
 			       int *old_c,
 			       int real_c)
 {
+#ifdef DISABLE_EXTERNAL_EDITOR
+    if (*old_c != real_c) {
+	*old_c = real_c;
+	HTUserMsg(ANYEDIT_DISABLED);
+    }
+    return 1;
+#endif
 #ifdef TEXTAREA_AUTOEXTEDIT
     /*
      * If we're in a forms TEXTAREA, invoke the editor on *its* contents,
@@ -2644,6 +2672,13 @@ static void handle_LYK_EDIT_TEXTAREA(BOOLEAN *refresh_screen,
 				     int *old_c,
 				     int real_c)
 {
+#ifdef DISABLE_EXTERNAL_EDITOR
+    if (*old_c != real_c) {
+	*old_c = real_c;
+	HTUserMsg(ANYEDIT_DISABLED);
+    }
+    return;
+#endif
     if (no_editor) {
 	if (*old_c != real_c) {
 	    *old_c = real_c;
@@ -7005,6 +7040,11 @@ int mainloop(void)
 		 * Get a keystroke from the user.  Save the last keystroke to
 		 * avoid redundant error reporting.
 		 */
+#ifdef USE_MUJS
+		if (mj_js_poll_timers()) {
+		    refresh_screen = TRUE;
+		}
+#endif
 		real_c = c = LYgetch();		/* get user input */
 
 		if (c != last_key)
@@ -7085,6 +7125,13 @@ int mainloop(void)
 	 * loop.
 	 */
       new_cmd:
+
+#ifdef USE_MUJS
+	if (mj_dom_consume_dirty()) {
+	    HText_refresh(HTMainText);
+	    refresh_screen = TRUE;
+	}
+#endif
 
 	force_old_UCLYhndl_on_reload = FALSE;
 	CTRACE_FLUSH(tfp);

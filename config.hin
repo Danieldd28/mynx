@@ -27,6 +27,7 @@
 #undef DECL_SYS_ERRLIST
 #undef DIRED_SUPPORT		/* AC_ARG_WITH(dired) */
 #undef DISABLE_BIBP		/* CF_ARG_DISABLE(bibp-urls) */
+#undef DISABLE_EXTERNAL_EDITOR	/* CF_ARG_ENABLE(external-editor) */
 #undef DISABLE_FINGER		/* CF_ARG_DISABLE(finger) */
 #undef DISABLE_FTP		/* CF_ARG_DISABLE(ftp) */
 #undef DISABLE_GOPHER		/* CF_ARG_DISABLE(gopher) */
@@ -78,6 +79,8 @@
 #undef HAVE_GETCWD
 #undef HAVE_GETGROUPS
 #undef HAVE_GETTEXT		/* defined if you want to use non-GNU gettext */
+#undef USE_MUJS			/* CF_ARG_ENABLE(mujs) */
+#undef USE_LIBCURL		/* CF_ARG_ENABLE(curl) */
 #undef HAVE_GETTIMEOFDAY
 #undef HAVE_GETUID
 #undef HAVE_GNUTLS_PRIORITY_SET_DIRECT
